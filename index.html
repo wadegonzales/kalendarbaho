@@ -339,8 +339,8 @@ input[type=number]:focus,input[type=date]:focus,select:focus{border-color:var(--
   <h3>Schedule &amp; DTR</h3>
   <div class="row"><label>Name<input type="text" id="wzName" maxlength="60"></label><label>Position<input type="text" id="wzPos" maxlength="60"></label></div>
   <div class="row"><label>Month<input type="month" id="wzMonth"></label><label>Shift starts<input type="time" id="wzStart"></label></div>
-  <div class="tps">Optional: add a photo or screenshot of your schedule. It stays on your device and is shown beside the calendar so you can copy it. No picture? Just tap the days.</div>
-  <div class="tkbtns"><button id="wzPicBtn">Add schedule picture</button><button id="wzPicX" style="display:none">Remove picture</button><input type="file" id="wzPic" accept="image/*" hidden></div>
+  <div class="tps">Optional: add a photo or screenshot of your schedule. It is shown beside the calendar. Where available, "Auto-plot from picture" reads it with Claude (the image is sent to Claude to read). Always double-check the result. No picture? Just tap the days.</div>
+  <div class="tkbtns"><button id="wzPicBtn">Add schedule picture</button><button id="wzPicX" style="display:none">Remove picture</button><button id="wzAuto" class="pri" style="display:none">Auto-plot from picture</button><input type="file" id="wzPic" accept="image/*" hidden></div>
   <div class="wzbody"><div class="wzimg" id="wzImgBox" style="display:none"><img id="wzImg" alt="Your schedule picture"></div><div class="wzgrid"><div class="wzdow" id="wzDow"></div><div class="wzcal" id="wzCal"></div></div></div>
   <div class="tkbtns" id="wzQuick"><button data-q="wd">Mon–Fri duty</button><button data-q="all">All days duty</button><button data-q="clr">Clear</button></div>
   <div class="tps" id="wzInfo"></div>
@@ -873,7 +873,7 @@ function printDTR(keys){
 }
 
 /* ---- Schedule & DTR wizard: picture as reference (optional), plot the month, export ---- */
-let wzDraft={},wzY=0,wzM=0,wzUrl=null;
+let wzFile=null,wzSample=null,wzBusy=false,wzDraft={},wzY=0,wzM=0,wzUrl=null;
 const wzKey=d=>wzY+'-'+pad(wzM+1)+'-'+pad(d);
 function wzCycle(v){return !v?'d':v==='d'?'o':v==='o'?'l':null}
 function wzState(k){const v=S.duties[k];return v?(v.off?(v.ly?'l':'o'):'d'):null}
@@ -894,7 +894,7 @@ function wzLoad(){
 function wzOpen(){
   const n=cur;wzY=n.getFullYear();wzM=n.getMonth();
   $('#wzName').value=S.name;$('#wzPos').value=S.pos;$('#wzMonth').value=wzY+'-'+pad(wzM+1);
-  $('#wzStart').value=SL()[0].i;wzLoad();$('#wz').classList.add('show');
+  $('#wzStart').value=SL()[0].i;wzLoad();wzAutoInit();$('#wz').classList.add('show');
 }
 function wzApply(){
   S.name=$('#wzName').value.trim()||S.name;S.pos=$('#wzPos').value.trim()||S.pos;
@@ -917,10 +917,38 @@ $('#wzMonth').onchange=e=>{const v=e.target.value.split('-');if(v.length===2){wz
 $('#wzCal').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;wzDraft[d]=wzCycle(wzDraft[d]);wzDraw()};
 $('#wzQuick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const dim=new Date(wzY,wzM+1,0).getDate();
   for(let d=1;d<=dim;d++){const dow=new Date(wzY,wzM,d).getDay();wzDraft[d]=b.dataset.q==='clr'?null:(b.dataset.q==='all'||(dow>0&&dow<6))?'d':'o'}wzDraw()};
+
+async function wzAutoInit(){
+  if(wzSample!==null)return;wzSample=false;
+  try{if(window.claude&&claude.use){const sm=await claude.use('sample');if(sm){const l=await sm.limits().catch(()=>null);if(l&&l.images)wzSample=sm}}}catch(e){}
+  wzAutoShow();
+}
+function wzAutoShow(){$('#wzAuto').style.display=(wzSample&&wzFile)?'':'none'}
+$('#wzAuto').onclick=async()=>{
+  if(!wzSample||!wzFile||wzBusy)return;wzBusy=true;const btn=$('#wzAuto'),info=$('#wzInfo'),old=btn.textContent;
+  btn.disabled=true;btn.textContent='Reading picture…';info.textContent='Reading your schedule picture, this can take up to a minute…';
+  const name=$('#wzName').value.trim(),dim=new Date(wzY,wzM+1,0).getDate();
+  const prompt=`This image is a work schedule table. Month: ${MN[wzM]} ${wzY} (${dim} days). The person I need is: "${name||'(not given - if there is only one person use that one)'}".
+Find that person's row (match loosely on name, e.g. nickname or partial name) and read each date column carefully. Classify each date: a shift time range such as "10:00-19:00" = "duty"; "D-off", "DO", "OFF" or "Day off" = "off"; "Loyalty" = "ly"; blank/unreadable = omit it.
+Reply with ONLY JSON: {"matched":"<name of the row you used or empty>","start":"HH:MM 24-hour start time of the most common shift, or empty","days":{"1":"duty","2":"off"}}
+Day keys are day-of-month numbers 1..${dim}. Do not guess: leave out days you cannot read.`;
+  try{
+    const r=await wzSample.json(prompt,{images:wzFile,modelTier:'complex',cache:false});
+    const days=r&&r.days;if(!days||typeof days!=='object')throw {code:'bad'};
+    let n=0;const m={duty:'d',off:'o',ly:'l'};
+    for(let d=1;d<=dim;d++){const x=m[String(days[d]||days[String(d)]||'').toLowerCase()];if(x){wzDraft[d]=x;n++}}
+    if(/^\d{1,2}:\d{2}$/.test(r.start||''))$('#wzStart').value=r.start.padStart(5,'0');
+    if(!n)throw {code:'bad'};
+    wzDraw();info.textContent='Read '+n+' of '+dim+' days'+(r.matched?' for "'+String(r.matched).slice(0,40)+'"':'')+'. Please check them against your picture, then tap any day to fix it.';
+  }catch(e){
+    info.textContent=e&&e.code==='not_granted'?'Claude access was not allowed, so plot manually.':e&&e.code==='rate_limited'?'Too many requests, try again later or plot manually.':'Could not read the picture clearly. Try a closer crop of your row, or plot manually.';
+  }
+  btn.disabled=false;btn.textContent=old;wzBusy=false;
+};
 $('#wzPicBtn').onclick=()=>$('#wzPic').click();
 $('#wzPic').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
-  if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=URL.createObjectURL(f);$('#wzImg').src=wzUrl;$('#wzImgBox').style.display='';$('#wzPicX').style.display='';$('#wzPicBtn').textContent='Change picture'};
-$('#wzPicX').onclick=()=>{if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=null;$('#wzImg').removeAttribute('src');$('#wzImgBox').style.display='none';$('#wzPicX').style.display='none';$('#wzPicBtn').textContent='Add schedule picture'};
+  wzFile=f;wzAutoShow();if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=URL.createObjectURL(f);$('#wzImg').src=wzUrl;$('#wzImgBox').style.display='';$('#wzPicX').style.display='';$('#wzPicBtn').textContent='Change picture'};
+$('#wzPicX').onclick=()=>{wzFile=null;wzAutoShow();if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=null;$('#wzImg').removeAttribute('src');$('#wzImgBox').style.display='none';$('#wzPicX').style.display='none';$('#wzPicBtn').textContent='Add schedule picture'};
 $('#wzSave').onclick=()=>{wzApply();$('#wz').classList.remove('show')};
 $('#wzXlsx').onclick=async()=>{
   if(!Object.values(wzDraft).some(Boolean))return ask('Plot your days first','Tap the days on the calendar, or use a quick fill.','',true);

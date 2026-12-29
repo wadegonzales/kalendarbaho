@@ -239,6 +239,18 @@ input[type=number]:focus,input[type=date]:focus,select:focus{border-color:var(--
   .pp .big{font-size:18pt}.pp .w{width:70px}.pp .lb{text-align:left}.pp .c{text-align:center}.pp .b{font-weight:bold}
   @page{margin:12mm}
 }
+.wzm{max-width:760px;max-height:94dvh;overflow:auto}
+.wzbody{display:flex;gap:12px;align-items:flex-start;margin:8px 0}
+.wzimg{flex:1 1 45%;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.wzimg img{display:block;width:100%;min-width:420px}
+.wzgrid{flex:1 1 55%;min-width:0}
+.wzdow,.wzcal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wzdow{font-size:12px;text-align:center;color:var(--mute);margin-bottom:4px}
+.wzcal button{height:50px;border-radius:8px;background:var(--hi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1;font-size:11px;font-weight:800}
+.wzcal button b{font-size:15px}
+.wzcal button.d{background:#98BB6C;color:#0A0A0B}.wzcal button.o{background:#E6C384;color:#0A0A0B}.wzcal button.l{background:#957FB8;color:#0A0A0B}
+.wzcal i{visibility:hidden}
+@media(max-width:700px){.wzbody{flex-direction:column}.wzimg{max-height:220px;width:100%}.wzcal button{height:44px}}
 </style>
 </head>
 <body>
@@ -295,7 +307,7 @@ input[type=number]:focus,input[type=date]:focus,select:focus{border-color:var(--
 
 <div class="ov" id="ov"><div class="modal">
   <h3 id="mTitle"></h3>
-  <div class="seg" id="seg"><button data-t="duty">Duty</button><button data-t="off">Day off</button></div>
+  <div class="seg" id="seg"><button data-t="duty">Duty</button><button data-t="off">Day off</button><button data-t="ly">Loyalty</button></div>
   <div class="row"><label>Time in<input type="time" id="mIn"></label><label>Time out<input type="time" id="mOut"></label></div>
   <label style="margin-bottom:10px">Note<input type="text" id="mNote" placeholder="Ward 3, night shift…" maxlength="40"></label>
     <div class="hrs" id="mHrs"></div>
@@ -321,6 +333,18 @@ input[type=number]:focus,input[type=date]:focus,select:focus{border-color:var(--
   <div class="tpl" id="smList"></div>
   <div class="tkbtns"><button id="smAdd">+ Add row</button></div>
   <div class="btns"><button class="pri" id="smSave">Save schedule</button><button id="smX">Cancel</button></div>
+</div></div>
+
+<div class="ov" id="wz"><div class="modal wzm">
+  <h3>Schedule &amp; DTR</h3>
+  <div class="row"><label>Name<input type="text" id="wzName" maxlength="60"></label><label>Position<input type="text" id="wzPos" maxlength="60"></label></div>
+  <div class="row"><label>Month<input type="month" id="wzMonth"></label><label>Shift starts<input type="time" id="wzStart"></label></div>
+  <div class="tps">Optional: add a photo or screenshot of your schedule. It stays on your device and is shown beside the calendar so you can copy it. No picture? Just tap the days.</div>
+  <div class="tkbtns"><button id="wzPicBtn">Add schedule picture</button><button id="wzPicX" style="display:none">Remove picture</button><input type="file" id="wzPic" accept="image/*" hidden></div>
+  <div class="wzbody"><div class="wzimg" id="wzImgBox" style="display:none"><img id="wzImg" alt="Your schedule picture"></div><div class="wzgrid"><div class="wzdow" id="wzDow"></div><div class="wzcal" id="wzCal"></div></div></div>
+  <div class="tkbtns" id="wzQuick"><button data-q="wd">Mon–Fri duty</button><button data-q="all">All days duty</button><button data-q="clr">Clear</button></div>
+  <div class="tps" id="wzInfo"></div>
+  <div class="btns"><button class="pri" id="wzXlsx">Export Excel</button><button id="wzSave">Save to calendar</button><button id="wzRange">Other range…</button><button id="wzX">Cancel</button></div>
 </div></div>
 
 <div class="ov" id="xm"><div class="modal">
@@ -392,7 +416,7 @@ function render(){
     const lab=isT?`<span class="tl">Today, ${MS[dt.getMonth()]} </span>${dt.getDate()}`:(dt.getDate()===1||i===0?`<span class="tl">${MN[dt.getMonth()]} </span>${dt.getDate()}`:dt.getDate());
     let rows='',c='';
     if(v){c=v.color||(v.off?OFFC:'');
-      if(v.off){if(inM)off++;rows=`<div class="r"><i class="ic">休</i><b>Day off</b><em style="color:var(--c)">OFF</em></div>${v.note?`<div class="r m"><i class="ic h"></i><span>${esc(v.note)}</span></div>`:''}`}
+      if(v.off){if(inM)off++;rows=`<div class="r"><i class="ic">休</i><b>${v.ly?'Loyalty':'Day off'}</b><em style="color:var(--c)">${v.ly?'LY':'OFF'}</em></div>${v.note?`<div class="r m"><i class="ic h"></i><span>${esc(v.note)}</span></div>`:''}`}
       else{const h=hrs(v.in,v.out);if(inM){cnt++;tot+=h}
         rows=`<div class="r rg"><i class="ic">→</i><b>${f12(v.in)} – ${f12(v.out)}</b></div><div class="r si"><i class="ic">→</i><b>In</b><em>${f12(v.in)}</em></div><div class="r si"><i class="ic">←</i><b>Out</b><em>${f12(v.out)}</em></div><div class="r m"><i class="ic h"></i><span>${v.note?esc(v.note):'Shift'}${nt(v)?' · '+nt(v)+' tasks':''}</span><em class="g">${fh(h)}</em></div>`}
     }
@@ -450,11 +474,11 @@ $('#clear').onclick=async()=>{const p=key(new Date(cur.getFullYear(),cur.getMont
   ks.forEach(k=>delete S.duties[k]);save();render()};
 
 function openEd(k,l){
-  editing=k;const v=S.duties[k]||{};mType=v.off?'off':'duty';mColor=v.color||null;
+  editing=k;const v=S.duties[k]||{};mType=v.off?(v.ly?'ly':'off'):'duty';mColor=v.color||null;
   $('#mTitle').textContent=l;$('#mIn').value=v.in||S.def.in;$('#mOut').value=v.out||S.def.out;$('#mNote').value=v.note||'';
   upd();$('#ov').classList.add('show');
 }
-const upd=()=>{const off=mType==='off';$('#mTasks').style.display=(bulk||off)?'none':'';
+const upd=()=>{const off=mType!=='duty';$('#mTasks').style.display=(bulk||off)?'none':'';
   $('#mHrs').textContent=off?'':'Shift length: '+fh(hrs($('#mIn').value,$('#mOut').value));
   $('#mHrs').style.display=off?'none':'';$('#mIn').closest('.row').style.display=off?'none':'';
   document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',b.dataset.t===mType));
@@ -464,8 +488,8 @@ $('#grid').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;if(selMode
 $('#mIn').oninput=$('#mOut').oninput=upd;
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(b){mType=b.dataset.t;upd()}};
 $('#sw').onclick=e=>{const b=e.target.closest('.sq');if(b){mColor=b.dataset.c||null;upd()}};
-$('#mSave').onclick=async()=>{const b=bulk,ks=b?[...sel]:(editing?[editing]:[]);if(!ks.length)return;const o={in:$('#mIn').value,out:$('#mOut').value,note:$('#mNote').value.trim(),off:mType==='off',color:mColor};
-  const desc=o.off?'Day off':'Duty '+f12(o.in)+' – '+f12(o.out);
+$('#mSave').onclick=async()=>{const b=bulk,ks=b?[...sel]:(editing?[editing]:[]);if(!ks.length)return;const o={in:$('#mIn').value,out:$('#mOut').value,note:$('#mNote').value.trim(),off:mType!=='duty',color:mColor};if(mType==='ly')o.ly=true;
+  const desc=o.off?(o.ly?'Loyalty':'Day off'):'Duty '+f12(o.in)+' – '+f12(o.out);
   if(!await ask('Plot '+plural(ks.length,'day')+'?',desc+(o.note?' · '+o.note:'')+'. This replaces anything already on '+(ks.length===1?'this day':'these days')+'.','Plot'))return;
   ks.forEach(k=>{const old=S.duties[k]||{},e={...o};if(!o.off&&old.tk)e.tk=old.tk;S.duties[k]=e});save();close();if(b)exitSel();else render()};
 $('#mDel').onclick=async()=>{const b=bulk,ks=b?[...sel]:(editing?[editing]:[]);
@@ -640,7 +664,7 @@ async function buildDTR(days){
   const wb=new ExcelJS.Workbook();wb.creator=S.name;
   days.forEach(([k,v])=>{
     const [y,m,d]=k.split('-').map(Number),tk=v.tk||[],slx=(v.sl&&v.sl.length)?v.sl:SL(),last=Math.max(36,6+slx.length);
-    const ws=wb.addWorksheet(MS[m-1]+' '+d);
+    const ws=wb.addWorksheet(MS[m-1]+' '+d+(v.off?(v.ly?' LOYALTY':' OFF'):''),{properties:{tabColor:{argb:v.off?'FFFFFF00':'FF92D050'}}});
     ws.pageSetup={fitToPage:true,fitToWidth:1,fitToHeight:0};
     for(let c=1;c<=13;c++)ws.getColumn(c).width=8.43;
     ws.getColumn(1).width=10;ws.getColumn(14).width=12.57;ws.getColumn(15).width=12.57;
@@ -656,13 +680,17 @@ async function buildDTR(days){
     put('N6','Task-in',{size:15,bold:true}).fill=PINK;
     put('O6','Task-out',{size:15,bold:true}).fill=PINK;
     for(let r=7;r<=last;r++){
-      const sl=slx[r-7],txt=sl?(sl.f||tk[r-7]||''):'';
+      const sl=slx[r-7],txt=sl?(v.off?'':(sl.f||tk[r-7]||'')):'';
       put('A'+r,txt||null,{size:11,bold:!!(sl&&sl.f)},{horizontal:'center'});
       put('N'+r,sl?mins(sl.i)/1440:null,{size:11},{horizontal:'left'}).numFmt='h:mm';
       put('O'+r,sl?mins(sl.o)/1440:null,{size:11},{horizontal:'left'}).numFmt='h:mm';
     }
     ['A1:O1','B2:O2','B3:O3','B4:O4','A5:O5'].forEach(r=>ws.mergeCells(r));
-    for(let r=6;r<=last;r++)ws.mergeCells('A'+r+':M'+r);
+    if(v.off){
+      ws.mergeCells('A6:M6');ws.mergeCells('A7:M'+(6+slx.length));
+      const big=ws.getCell('A7');big.value=v.ly?'LOYALTY':'DAY OFF';big.font={name:'Arial',size:60,bold:true,color:{argb:'FF000000'}};big.alignment={horizontal:'center',vertical:'middle'};
+      for(let r=7+slx.length;r<=last;r++)ws.mergeCells('A'+r+':M'+r);
+    }else for(let r=6;r<=last;r++)ws.mergeCells('A'+r+':M'+r);
   });
   return wb.xlsx.writeBuffer();
 }
@@ -673,8 +701,8 @@ async function saveFile(name,buf){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
 }
 async function exportDTR(list,label,skip){
-  const days=list.filter(k=>{const v=S.duties[k];return v&&!v.off&&nt(v)>0}).sort();
-  if(!days.length)return ask('No tasks to export','Open the Tasks panel and type your tasks for a day first. Days without tasks are skipped.','',true);
+  const days=list.filter(k=>S.duties[k]).sort();
+  if(!days.length)return ask('Nothing to export','Plot your duty days and days off first. Days that aren\'t plotted are skipped.','',true);
   if(!skip&&!await ask('Export DTR to Excel?',plural(days.length,'day')+' from '+label+', one sheet per day in your DTR layout.','Export'))return;
   try{
     const buf=await buildDTR(days.map(k=>[k,S.duties[k]]));
@@ -822,8 +850,8 @@ $('#smX').onclick=()=>$('#sm').classList.remove('show');
 $('#sm').onclick=e=>{if(e.target.id==='sm')$('#sm').classList.remove('show')};
 
 /* ---- Export range: Excel or print / PDF ---- */
-const xmKeys=()=>{const a=$('#xFrom').value,b=$('#xTo').value;return Object.keys(S.duties).filter(k=>k>=a&&k<=b&&!S.duties[k].off&&nt(S.duties[k])).sort()};
-function xmInfo(){const n=xmKeys().length;$('#xInfo').textContent=n?plural(n,'day')+' with tasks in this range.':'No days with saved tasks in this range.';$('#xXlsx').disabled=$('#xPrint').disabled=!n}
+const xmKeys=()=>{const a=$('#xFrom').value,b=$('#xTo').value;return Object.keys(S.duties).filter(k=>k>=a&&k<=b&&S.duties[k]).sort()};
+function xmInfo(){const n=xmKeys().length;$('#xInfo').textContent=n?plural(n,'plotted day')+' in this range.':'No plotted days in this range.';$('#xXlsx').disabled=$('#xPrint').disabled=!n}
 function xmRange(q){const y=cur.getFullYear(),m=cur.getMonth(),last=new Date(y,m+1,0).getDate(),f=d=>key(new Date(y,m,d));
   const r=q==='1'?[1,15]:q==='2'?[16,last]:[1,last];$('#xFrom').value=f(r[0]);$('#xTo').value=f(r[1]);xmInfo()}
 const xmOpen=()=>{xmRange('m');$('#xm').classList.add('show')};
@@ -837,12 +865,72 @@ function printDTR(keys){
   const t=x=>x?String(x).replace(/^0/,''):'';
   const page=k=>{
     const v=S.duties[k],sl=(v.sl&&v.sl.length)?v.sl:SL(),tk=v.tk||[],d=dOf(k),n=Math.max(30,sl.length);let rows='';
-    for(let r=0;r<n;r++){const s=sl[r];rows+=`<tr><td class="c${s&&s.f?' b':''}">${s?esc(s.f||tk[r]||''):''}</td><td>${s?t(s.i):''}</td><td>${s?t(s.o):''}</td></tr>`}
+    for(let r=0;r<n;r++){const s=sl[r];rows+=`<tr><td class="c${s&&(s.f||(v.off&&r===0))?' b':''}">${s?esc(v.off?(r===0?(v.ly?'LOYALTY':'DAY OFF'):''):(s.f||tk[r]||'')):''}</td><td>${s?t(s.i):''}</td><td>${s?t(s.o):''}</td></tr>`}
     return `<section class="pp"><table><tr><th colspan="3" class="pk big">Daily Tasks</th></tr><tr><td colspan="3" class="lb"><b>Name:</b> ${esc(S.name)}</td></tr><tr><td colspan="3" class="lb"><b>Position:</b> ${esc(S.pos)}</td></tr><tr><td colspan="3" class="lb"><b>Date:</b> ${d.getDate()}-${MS[d.getMonth()]}-${String(d.getFullYear()).slice(2)}</td></tr><tr><th class="pk">Daily Activity</th><th class="pk w">Task-in</th><th class="pk w">Task-out</th></tr>${rows}</table></section>`;
   };
   $('#printArea').innerHTML=keys.map(page).join('');
   try{window.print()}catch(e){ask('Printing isn\'t available here','Use Excel export, or open the page in your browser and try again.','',true)}
 }
+
+/* ---- Schedule & DTR wizard: picture as reference (optional), plot the month, export ---- */
+let wzDraft={},wzY=0,wzM=0,wzUrl=null;
+const wzKey=d=>wzY+'-'+pad(wzM+1)+'-'+pad(d);
+function wzCycle(v){return !v?'d':v==='d'?'o':v==='o'?'l':null}
+function wzState(k){const v=S.duties[k];return v?(v.off?(v.ly?'l':'o'):'d'):null}
+function wzDraw(){
+  const dim=new Date(wzY,wzM+1,0).getDate(),first=new Date(wzY,wzM,1).getDay();
+  $('#wzDow').innerHTML=DS.map(d=>`<span>${d[0]}</span>`).join('');
+  let h='';for(let i=0;i<first;i++)h+='<i></i>';
+  for(let d=1;d<=dim;d++){const st=wzDraft[d]||null;h+=`<button data-d="${d}" class="${st||''}"><b>${d}</b>${st==='d'?'Duty':st==='o'?'OFF':st==='l'?'Loyalty':'&nbsp;'}</button>`}
+  $('#wzCal').innerHTML=h;
+  const c={d:0,o:0,l:0};Object.values(wzDraft).forEach(x=>{if(x)c[x]++});
+  $('#wzInfo').textContent=plural(c.d,'duty day')+' · '+plural(c.o,'day')+' off'+(c.l?' · '+plural(c.l,'loyalty day'):'')+' · tap a day to cycle: Duty → Off → Loyalty → blank';
+}
+function wzLoad(){
+  const dim=new Date(wzY,wzM+1,0).getDate();wzDraft={};
+  for(let d=1;d<=dim;d++)wzDraft[d]=wzState(wzKey(d));
+  wzDraw();
+}
+function wzOpen(){
+  const n=cur;wzY=n.getFullYear();wzM=n.getMonth();
+  $('#wzName').value=S.name;$('#wzPos').value=S.pos;$('#wzMonth').value=wzY+'-'+pad(wzM+1);
+  $('#wzStart').value=SL()[0].i;wzLoad();$('#wz').classList.add('show');
+}
+function wzApply(){
+  S.name=$('#wzName').value.trim()||S.name;S.pos=$('#wzPos').value.trim()||S.pos;
+  const st=$('#wzStart').value||'09:00',base=mins(SLOTS_DEFAULT[0].i),shift=mins(st)-base;
+  if(shift!==0||S.slots){
+    const sl=SLOTS_DEFAULT.map(x=>{const o={...x,i:addMin(x.i,shift),o:addMin(x.o,shift)};return o});
+    S.slots=shift===0?null:sl;
+  }
+  const inT=st,outT=addMin(st,9*60);
+  const dim=new Date(wzY,wzM+1,0).getDate();
+  for(let d=1;d<=dim;d++){
+    const k=wzKey(d),x=wzDraft[d],old=S.duties[k];
+    if(!x){if(old&&!nt(old))delete S.duties[k];continue}
+    if(x==='d'){S.duties[k]=(old&&!old.off)?{...old}:{in:inT,out:outT,note:'',off:false,color:null}}
+    else S.duties[k]={in:inT,out:outT,note:'',off:true,color:null,...(x==='l'?{ly:true}:{})};
+  }
+  save();rq();
+}
+$('#wzMonth').onchange=e=>{const v=e.target.value.split('-');if(v.length===2){wzY=+v[0];wzM=+v[1]-1;wzLoad()}};
+$('#wzCal').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;wzDraft[d]=wzCycle(wzDraft[d]);wzDraw()};
+$('#wzQuick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const dim=new Date(wzY,wzM+1,0).getDate();
+  for(let d=1;d<=dim;d++){const dow=new Date(wzY,wzM,d).getDay();wzDraft[d]=b.dataset.q==='clr'?null:(b.dataset.q==='all'||(dow>0&&dow<6))?'d':'o'}wzDraw()};
+$('#wzPicBtn').onclick=()=>$('#wzPic').click();
+$('#wzPic').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=URL.createObjectURL(f);$('#wzImg').src=wzUrl;$('#wzImgBox').style.display='';$('#wzPicX').style.display='';$('#wzPicBtn').textContent='Change picture'};
+$('#wzPicX').onclick=()=>{if(wzUrl)URL.revokeObjectURL(wzUrl);wzUrl=null;$('#wzImg').removeAttribute('src');$('#wzImgBox').style.display='none';$('#wzPicX').style.display='none';$('#wzPicBtn').textContent='Add schedule picture'};
+$('#wzSave').onclick=()=>{wzApply();$('#wz').classList.remove('show')};
+$('#wzXlsx').onclick=async()=>{
+  if(!Object.values(wzDraft).some(Boolean))return ask('Plot your days first','Tap the days on the calendar, or use a quick fill.','',true);
+  wzApply();$('#wz').classList.remove('show');
+  const p=wzY+'-'+pad(wzM+1)+'-';exportDTR(Object.keys(S.duties).filter(k=>k.startsWith(p)),MN[wzM]+' '+wzY,true);
+};
+$('#wzRange').onclick=()=>{$('#wz').classList.remove('show');xmOpen()};
+$('#wzX').onclick=()=>$('#wz').classList.remove('show');
+$('#wz').onclick=e=>{if(e.target.id==='wz')$('#wz').classList.remove('show')};
+$('#dtrBtn').onclick=wzOpen;
 
 /* ---- Undo toast ---- */
 let toastT=null,toastFn=null;
@@ -905,7 +993,7 @@ document.addEventListener('keydown',e=>{
   else if(k==='n')tmOpen();
   else if(k==='d'||k==='w'||k==='m'){S.mode=k;save();render()}
   else if(k==='s')$('#selBtn').click();
-  else if(k==='e')xmOpen();
+  else if(k==='e')wzOpen();
   else return;
   e.preventDefault();
 });
